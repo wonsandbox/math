@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2028 개기십기 솔루션 마스터 대시보드</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              indigo: '#6366f1',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+              rose: '#f43f5e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    /* Smooth tooltip transition */
+    #master-tooltip {
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      pointer-events: none;
+    }
+    /* Heat cell hover scale */
+    .heat-cell {
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .heat-cell:hover {
+      transform: scale(1.12);
+      z-index: 20;
+    }
+    /* Slide animation */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .slide-anim {
+      animation: fadeSlideIn 0.25s ease-out;
+    }
+    /* Circular progress transition */
+    #kpi-circle {
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Background subtle ambient gradient -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="absolute -top-40 -right-40 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl"></div>
+    <div class="absolute top-1/2 -left-40 w-96 h-96 rounded-full bg-emerald-500/10 blur-3xl"></div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Header -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+      <div>
+        <div class="flex items-center gap-2.5 mb-1.5">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+            <i class="fa-solid fa-bolt text-[10px]"></i> 2028학년도 정승제
+          </span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">2026.12.24 ~ 2027.05.19 (147일 · 21주차)</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-600 via-sky-500 to-emerald-500 dark:from-indigo-400 dark:via-sky-300 dark:to-emerald-400 bg-clip-text text-transparent">
+          개기십기 솔루션 마스터 진도표
+        </h1>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-jump-next" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm shadow-indigo-500/25 transition active:scale-95">
+          <i class="fa-solid fa-location-arrow"></i> 최근 미완료 이동
+        </button>
+        <button id="btn-export" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition" title="JSON 백업 내보내기">
+          <i class="fa-solid fa-download text-emerald-500"></i> <span class="hidden sm:inline">백업</span>
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition cursor-pointer" title="JSON 백업 불러오기">
+          <i class="fa-solid fa-upload text-sky-500"></i> <span class="hidden sm:inline">복원</span>
+          <input id="input-import" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btn-reset" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-800 transition" title="진행 데이터 초기화">
+          <i class="fa-solid fa-rotate-left"></i> <span class="hidden sm:inline">초기화</span>
+        </button>
+        <button id="btn-theme" class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 transition" title="다크/라이트 모드 전환">
+          <i id="theme-icon" class="fa-solid fa-sun text-amber-400"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <!-- KPI 1: Overall Progress -->
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-5">
+        <div class="relative w-24 h-24 shrink-0">
+          <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="currentColor" stroke-width="10" class="text-slate-200 dark:text-slate-800" />
+            <circle id="kpi-circle" cx="50" cy="50" r="42" fill="none" stroke="url(#grad-progress)" stroke-width="10" stroke-linecap="round" stroke-dasharray="263.89" stroke-dashoffset="263.89" />
+            <defs>
+              <linearGradient id="grad-progress" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#6366f1" />
+                <stop offset="100%" stop-color="#10b981" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="kpi-percent" class="text-xl font-extrabold tracking-tight">0%</span>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">전체 달성률</p>
+          <p class="text-2xl font-bold tracking-tight"><span id="kpi-done">0</span> <span class="text-sm font-medium text-slate-400">/ 147일</span></p>
+          <p id="kpi-remaining" class="text-xs text-slate-500 dark:text-slate-400 mt-1">남은 일정: 147일</p>
+        </div>
+      </div>
+
+      <!-- KPI 2: Subject Breakdown -->
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col justify-center gap-3">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">과목별 달성률</p>
+        <!-- 미적분 -->
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1">
+            <span class="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>미적분</span>
+            <span id="subj-calc-text" class="text-slate-600 dark:text-slate-300">0/0 (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="subj-calc-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+        <!-- 확률과 통계 -->
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1">
+            <span class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>확률과 통계</span>
+            <span id="subj-prob-text" class="text-slate-600 dark:text-slate-300">0/0 (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="subj-prob-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+        <!-- 대수 -->
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1">
+            <span class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-500"></span>대수</span>
+            <span id="subj-alg-text" class="text-slate-600 dark:text-slate-300">0/0 (0%)</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="subj-alg-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3: D-Day & Streak -->
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">완주 D-Day</p>
+            <p id="kpi-dday" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">D-147</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">연속 스트릭</p>
+            <p class="text-2xl font-extrabold text-amber-500 flex items-center justify-end gap-1">
+              <i class="fa-solid fa-fire text-xl"></i> <span id="kpi-streak">0</span><span class="text-sm font-medium text-slate-400">일</span>
+            </p>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span id="kpi-start-status">시작일: 2026-12-24</span>
+          <span>종료일: 2027-05-19</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- View Navigation & Filters -->
+    <section class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800/80 shadow-sm mb-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <!-- View Tabs -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/50 self-start">
+          <button data-view="master" class="view-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm">
+            <i class="fa-solid fa-table-cells"></i> 마스터 뷰
+          </button>
+          <button data-view="slide" class="view-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            <i class="fa-solid fa-sliders"></i> 주차별 슬라이드
+          </button>
+          <button data-view="list" class="view-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            <i class="fa-solid fa-list-check"></i> 전체 리스트
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-subject" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">과목: 전체</option>
+            <option value="미적분">미적분</option>
+            <option value="확률과 통계">확률과 통계</option>
+            <option value="대수">대수</option>
+            <option value="중간고사">중간고사</option>
+          </select>
+          <select id="filter-book" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">교재: 전체</option>
+            <option value="개념때려잡기">개념때려잡기</option>
+            <option value="기출끝">기출끝</option>
+            <option value="십사십칠">십사십칠</option>
+            <option value="중간고사">중간고사</option>
+          </select>
+          <select id="filter-status" class="px-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="all">상태: 전체</option>
+            <option value="done">완료</option>
+            <option value="todo">미완료</option>
+          </select>
+          <div class="relative flex-1 sm:flex-initial min-w-[160px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input id="filter-search" type="text" placeholder="단원·진도 검색..." class="w-full pl-8 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: MASTER HEATMAP VIEW -->
+    <section id="view-master" class="slide-anim">
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-bold flex items-center gap-2">
+              <i class="fa-solid fa-grip text-indigo-500"></i> 21주차 × 7일 마스터 매트릭스 (147일)
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">각 칸에 마우스를 올리면 상세 정보가 표시되며, 클릭하면 완료/미완료가 즉시 토글됩니다.</p>
+          </div>
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-indigo-500"></span>미적분</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-500"></span>확률과 통계</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-500"></span>대수</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-rose-500"></span>중간고사</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+          <div id="master-grid" class="min-w-[680px] flex flex-col gap-2">
+            <!-- Rendered dynamically via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: WEEKLY SLIDE VIEW -->
+    <section id="view-slide" class="hidden slide-anim">
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
+        <!-- Slide Controls -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div class="flex items-center gap-3">
+            <button id="slide-prev" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-slate-700 dark:text-slate-200 transition flex items-center justify-center">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            <div>
+              <h2 id="slide-title" class="text-xl font-extrabold tracking-tight">1주차</h2>
+              <p id="slide-subtitle" class="text-xs text-slate-500 dark:text-slate-400">2026-12-24 ~ 2026-12-30</p>
+            </div>
+            <button id="slide-next" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-slate-700 dark:text-slate-200 transition flex items-center justify-center">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <span id="slide-week-progress" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30">
+              완료 0 / 7
+            </span>
+            <button id="slide-toggle-all" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
+              주차 전체 체크
+            </button>
+          </div>
+        </div>
+
+        <!-- Week Pills Scroller -->
+        <div id="week-pills" class="flex gap-1.5 overflow-x-auto pb-3 mb-5">
+          <!-- Rendered via JS -->
+        </div>
+
+        <!-- Cards Grid for current week -->
+        <div id="slide-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <!-- Rendered via JS -->
+        </div>
+        <p class="text-[11px] text-slate-400 mt-5 text-center"><i class="fa-regular fa-keyboard mr-1"></i> 키보드 좌/우 방향키(← / →)로 주차를 빠르게 이동할 수 있습니다.</p>
+      </div>
+    </section>
+
+    <!-- VIEW 3: FULL LIST VIEW -->
+    <section id="view-list" class="hidden slide-anim">
+      <div class="bg-white/90 dark:bg-slate-900/80 backdrop-blur rounded-2xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <h2 class="text-lg font-bold flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-emerald-500"></i> 전체 147일 상세 리스트
+          </h2>
+          <span id="list-count" class="text-xs font-medium text-slate-500 dark:text-slate-400">총 147건</span>
+        </div>
+        <div class="overflow-x-auto max-h-[650px]">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur z-10 text-slate-600 dark:text-slate-300">
+              <tr>
+                <th class="py-3 px-4 w-12 text-center">완료</th>
+                <th class="py-3 px-3 whitespace-nowrap">주차</th>
+                <th class="py-3 px-3 whitespace-nowrap">일차</th>
+                <th class="py-3 px-3 whitespace-nowrap">날짜 (요일)</th>
+                <th class="py-3 px-3 whitespace-nowrap">과목</th>
+                <th class="py-3 px-3">단원</th>
+                <th class="py-3 px-3 whitespace-nowrap">교재명</th>
+                <th class="py-3 px-3">학습방법</th>
+                <th class="py-3 px-3 whitespace-nowrap">진도</th>
+              </tr>
+            </thead>
+            <tbody id="list-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+              <!-- Rendered via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Floating Tooltip for Master View -->
+  <div id="master-tooltip" class="fixed z-50 opacity-0 scale-95 bg-slate-900/95 dark:bg-slate-800/95 text-white rounded-2xl p-4 shadow-2xl border border-slate-700/80 w-72 backdrop-blur-md">
+    <div class="flex items-center justify-between gap-2 mb-2">
+      <span id="tt-week-day" class="text-xs font-bold text-slate-300">1주차 · 1일차</span>
+      <span id="tt-status" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-200">미완료</span>
+    </div>
+    <div class="flex items-center gap-2 mb-2">
+      <span id="tt-subject" class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-500 text-white">미적분</span>
+      <span id="tt-date" class="text-xs text-slate-300">2026-12-24 (목)</span>
+    </div>
+    <p id="tt-unit" class="text-sm font-bold text-white mb-2">함수의 극한과 연속</p>
+    <div class="space-y-1 text-xs text-slate-300 border-t border-slate-700/80 pt-2">
+      <div class="flex justify-between"><span class="text-slate-400">교재</span><span id="tt-book" class="font-medium text-white">개념때려잡기</span></div>
+      <div class="flex justify-between"><span class="text-slate-400">방법</span><span id="tt-method" class="font-medium text-white text-right">강의 듣고 1차 복습</span></div>
+      <div class="flex justify-between"><span class="text-slate-400">진도</span><span id="tt-progress" class="font-bold text-amber-300">01강-03강</span></div>
+    </div>
+    <p class="text-[10px] text-slate-400 mt-2.5 text-center">클릭하여 완료 상태 토글</p>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-2.5 rounded-xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2">
+    <i class="fa-solid fa-circle-check text-emerald-400 dark:text-emerald-600"></i>
+    <span id="toast-msg">저장되었습니다.</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ALL 147 DAYS DATA (Week 1 ~ Week 21)
+    // =========================================================================
+    const RAW_DATA = `
+1|1|2026-12-24|목|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|01강-03강
+1|2|2026-12-25|금|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|04강-05강
+1|3|2026-12-26|토|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|06강-07강
+1|4|2026-12-27|일|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|01강-02강
+1|5|2026-12-28|월|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|03강-04강
+1|6|2026-12-29|화|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|01강-03강
+1|7|2026-12-30|수|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|04강-06강
+2|8|2026-12-31|목|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|07강-08강
+2|9|2027-01-01|금|미적분|함수의 극한과 연속|개념때려잡기|2차 복습|01강-07강
+2|10|2027-01-02|토|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|08강-09강
+2|11|2027-01-03|일|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|10강-11강
+2|12|2027-01-04|월|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|12강-13강
+2|13|2027-01-05|화|확률과 통계|경우의 수|개념때려잡기|2차 복습|01강-04강
+2|14|2027-01-06|수|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|05강-07강
+3|15|2027-01-07|목|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|08강-09강
+3|16|2027-01-08|금|대수|지수함수와 로그함수|개념때려잡기|2차 복습|01강-08강
+3|17|2027-01-09|토|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|09강-10강
+3|18|2027-01-10|일|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|11강-12강
+3|19|2027-01-11|월|대수|지수함수와 로그함수|개념때려잡기|강의 듣고 1차 복습|13강-15강
+3|20|2027-01-12|화|미적분|함수의 극한과 연속|개념때려잡기|2차 복습|08강-13강
+3|21|2027-01-13|수|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|14강-15강
+4|22|2027-01-14|목|미적분|함수의 극한과 연속|개념때려잡기|강의 듣고 1차 복습|16강-17강
+4|23|2027-01-15|금|확률과 통계|경우의 수|개념때려잡기|2차 복습|05강-09강
+4|24|2027-01-16|토|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|10강-12강
+4|25|2027-01-17|일|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|13강-14강
+4|26|2027-01-18|월|대수|지수함수와 로그함수|개념때려잡기|2차 복습|09강-15강
+4|27|2027-01-19|화|대수|지수함수와 로그함수|기출끝|문제풀이|Step 1 [1/2]
+4|28|2027-01-20|수|대수|지수함수와 로그함수|기출끝|문제풀이|Step 1 [2/2]
+5|29|2027-01-21|목|미적분|함수의 극한과 연속|개념때려잡기|2차 복습|14강-17강
+5|30|2027-01-22|금|미적분|함수의 극한과 연속|기출끝|문제풀이|Step 1 [1/2]
+5|31|2027-01-23|토|미적분|함수의 극한과 연속|기출끝|문제풀이|Step 1 [2/2]
+5|32|2027-01-24|일|확률과 통계|경우의 수|개념때려잡기|2차 복습|10강-14강
+5|33|2027-01-25|월|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|15강-17강
+5|34|2027-01-26|화|확률과 통계|경우의 수|개념때려잡기|강의 듣고 1차 복습|18강-20강
+5|35|2027-01-27|수|대수|지수함수와 로그함수|개념때려잡기|취집공 3차 복습|1단원 취집공
+6|36|2027-01-28|목|대수|지수함수와 로그함수|십사십칠|문제풀이|[1/2]
+6|37|2027-01-29|금|대수|지수함수와 로그함수|십사십칠|문제풀이|[2/2]
+6|38|2027-01-30|토|미적분|함수의 극한과 연속|개념때려잡기|취집공 3차 복습|1단원 취집공
+6|39|2027-01-31|일|미적분|함수의 극한과 연속|십사십칠|문제풀이|[1/2]
+6|40|2027-02-01|월|미적분|함수의 극한과 연속|십사십칠|문제풀이|[2/2]
+6|41|2027-02-02|화|확률과 통계|경우의 수|개념때려잡기|2차 복습|15강-20강
+6|42|2027-02-03|수|확률과 통계|경우의 수|기출끝|문제풀이|Step 1
+7|43|2027-02-04|목|대수|지수함수와 로그함수|개념때려잡기|취집공 4차 복습|1단원 취집공
+7|44|2027-02-05|금|대수|지수함수와 로그함수|기출끝|문제풀이|Step 2
+7|45|2027-02-06|토|미적분|함수의 극한과 연속|개념때려잡기|취집공 4차 복습|1단원 취집공
+7|46|2027-02-07|일|미적분|함수의 극한과 연속|기출끝|문제풀이|Step 2
+7|47|2027-02-08|월|확률과 통계|경우의 수|개념때려잡기|취집공 3차 복습|1단원 취집공
+7|48|2027-02-09|화|확률과 통계|경우의 수|십사십칠|문제풀이|[1/2]
+7|49|2027-02-10|수|확률과 통계|경우의 수|십사십칠|문제풀이|[2/2]
+8|50|2027-02-11|목|대수|삼각함수|개념때려잡기|강의 듣고 1차 복습|01강-03강
+8|51|2027-02-12|금|대수|삼각함수|개념때려잡기|강의 듣고 1차 복습|04강-06강
+8|52|2027-02-13|토|대수|삼각함수|개념때려잡기|강의 듣고 1차 복습|07강-08강
+8|53|2027-02-14|일|미적분|미분|개념때려잡기|강의 듣고 1차 복습|01강-03강
+8|54|2027-02-15|월|미적분|미분|개념때려잡기|강의 듣고 1차 복습|04강-05강
+8|55|2027-02-16|화|미적분|미분|개념때려잡기|강의 듣고 1차 복습|06강-08강
+8|56|2027-02-17|수|확률과 통계|경우의 수|개념때려잡기|취집공 4차 복습|1단원 취집공
+9|57|2027-02-18|목|확률과 통계|경우의 수|기출끝|문제풀이|Step 2
+9|58|2027-02-19|금|대수|삼각함수|개념때려잡기|2차 복습|01강-08강
+9|59|2027-02-20|토|대수|삼각함수|개념때려잡기|강의 듣고 1차 복습|09강-11강
+9|60|2027-02-21|일|대수|삼각함수|개념때려잡기|강의 듣고 1차 복습|12강-14강
+9|61|2027-02-22|월|미적분|미분|개념때려잡기|2차 복습|01강-08강
+9|62|2027-02-23|화|미적분|미분|개념때려잡기|강의 듣고 1차 복습|09강-11강
+9|63|2027-02-24|수|미적분|미분|개념때려잡기|강의 듣고 1차 복습|12강-14강
+10|64|2027-02-25|목|확률과 통계|확률|개념때려잡기|강의 듣고 1차 복습|01강-03강
+10|65|2027-02-26|금|확률과 통계|확률|개념때려잡기|강의 듣고 1차 복습|04강-06강
+10|66|2027-02-27|토|확률과 통계|확률|개념때려잡기|2차 복습|01강-06강
+10|67|2027-02-28|일|대수|삼각함수|개념때려잡기|2차 복습|09강-14강
+10|68|2027-03-01|월|대수|삼각함수|기출끝|문제풀이|Step 1
+10|69|2027-03-02|화|미적분|미분|개념때려잡기|2차 복습|09강-14강
+10|70|2027-03-03|수|미적분|미분|개념때려잡기|강의 듣고 1차 복습|15강-17강
+11|71|2027-03-04|목|미적분|미분|개념때려잡기|강의 듣고 1차 복습|18강-20강
+11|72|2027-03-05|금|확률과 통계|확률|개념때려잡기|강의 듣고 1차 복습|07강-09강
+11|73|2027-03-06|토|확률과 통계|확률|개념때려잡기|강의 듣고 1차 복습|10강-12강
+11|74|2027-03-07|일|대수|삼각함수|개념때려잡기|취집공 3차 복습|2단원 취집공
+11|75|2027-03-08|월|대수|삼각함수|십사십칠|문제풀이|[1/2]
+11|76|2027-03-09|화|대수|삼각함수|십사십칠|문제풀이|[2/2]
+11|77|2027-03-10|수|미적분|미분|개념때려잡기|2차 복습|15강-20강
+12|78|2027-03-11|목|미적분|미분|개념때려잡기|강의 듣고 1차 복습|21강-23강
+12|79|2027-03-12|금|미적분|미분|개념때려잡기|강의 듣고 1차 복습|24강-25강
+12|80|2027-03-13|토|확률과 통계|확률|개념때려잡기|2차 복습|07강-12강
+12|81|2027-03-14|일|확률과 통계|확률|기출끝|문제풀이|Step 1 [1/2]
+12|82|2027-03-15|월|확률과 통계|확률|기출끝|문제풀이|Step 1 [2/2]
+12|83|2027-03-16|화|대수|삼각함수|개념때려잡기|취집공 4차 복습|2단원 취집공
+12|84|2027-03-17|수|대수|삼각함수|기출끝|문제풀이|Step 2
+13|85|2027-03-18|목|미적분|미분|개념때려잡기|2차 복습|21강-25강
+13|86|2027-03-19|금|미적분|미분|기출끝|문제풀이|Step 1 [1/2]
+13|87|2027-03-20|토|미적분|미분|기출끝|문제풀이|Step 1 [2/2]
+13|88|2027-03-21|일|확률과 통계|확률|개념때려잡기|취집공 3차 복습|2단원 취집공
+13|89|2027-03-22|월|확률과 통계|확률|십사십칠|문제풀이|[1/2]
+13|90|2027-03-23|화|확률과 통계|확률|십사십칠|문제풀이|[2/2]
+13|91|2027-03-24|수|대수|수열|개념때려잡기|강의 듣고 1차 복습|01강-03강
+14|92|2027-03-25|목|대수|수열|개념때려잡기|강의 듣고 1차 복습|04강-05강
+14|93|2027-03-26|금|대수|수열|개념때려잡기|강의 듣고 1차 복습|06강-07강
+14|94|2027-03-27|토|미적분|미분|개념때려잡기|취집공 3차 복습|2단원 취집공
+14|95|2027-03-28|일|미적분|미분|십사십칠|문제풀이|[1/2]
+14|96|2027-03-29|월|미적분|미분|십사십칠|문제풀이|[2/2]
+14|97|2027-03-30|화|확률과 통계|확률|개념때려잡기|취집공 4차 복습|2단원 취집공
+14|98|2027-03-31|수|확률과 통계|확률|기출끝|문제풀이|Step 2
+15|99|2027-04-01|목|대수|수열|개념때려잡기|2차 복습|01강-07강
+15|100|2027-04-02|금|대수|수열|개념때려잡기|강의 듣고 1차 복습|08강-10강
+15|101|2027-04-03|토|대수|수열|개념때려잡기|강의 듣고 1차 복습|11강-13강
+15|102|2027-04-04|일|대수|수열|개념때려잡기|강의 듣고 1차 복습|14강-16강
+15|103|2027-04-05|월|미적분|미분|개념때려잡기|취집공 4차 복습|2단원 취집공
+15|104|2027-04-06|화|미적분|미분|기출끝|문제풀이|Step 2 [1/2]
+15|105|2027-04-07|수|미적분|미분|기출끝|문제풀이|Step 2 [2/2]
+16|106|2027-04-08|목|확률과 통계|통계|개념때려잡기|강의 듣고 1차 복습|01강-03강
+16|107|2027-04-09|금|확률과 통계|통계|개념때려잡기|강의 듣고 1차 복습|04강-05강
+16|108|2027-04-10|토|대수|수열|개념때려잡기|2차 복습|08강-16강
+16|109|2027-04-11|일|대수|수열|기출끝|문제풀이|Step 1 [1/2]
+16|110|2027-04-12|월|대수|수열|기출끝|문제풀이|Step 1 [2/2]
+16|111|2027-04-13|화|미적분|적분|개념때려잡기|강의 듣고 1차 복습|01강-03강
+16|112|2027-04-14|수|미적분|적분|개념때려잡기|강의 듣고 1차 복습|04강-06강
+17|113|2027-04-15|목|확률과 통계|통계|개념때려잡기|2차 복습|01강-05강
+17|114|2027-04-16|금|확률과 통계|통계|개념때려잡기|강의 듣고 1차 복습|06강-08강
+17|115|2027-04-17|토|중간고사|-|중간고사|시험 기간|-
+17|116|2027-04-18|일|중간고사|-|중간고사|시험 기간|-
+17|117|2027-04-19|월|중간고사|-|중간고사|시험 기간|-
+17|118|2027-04-20|화|중간고사|-|중간고사|시험 기간|-
+17|119|2027-04-21|수|중간고사|-|중간고사|시험 기간|-
+18|120|2027-04-22|목|중간고사|-|중간고사|시험 기간|-
+18|121|2027-04-23|금|중간고사|-|중간고사|시험 기간|-
+18|122|2027-04-24|토|확률과 통계|통계|개념때려잡기|강의 듣고 1차 복습|09강-10강
+18|123|2027-04-25|일|확률과 통계|통계|개념때려잡기|강의 듣고 1차 복습|11강-12강
+18|124|2027-04-26|월|대수|수열|개념때려잡기|취집공 3차 복습|3단원 취집공
+18|125|2027-04-27|화|대수|수열|십사십칠|문제풀이|[1/2]
+18|126|2027-04-28|수|대수|수열|십사십칠|문제풀이|[2/2]
+19|127|2027-04-29|목|미적분|적분|개념때려잡기|2차 복습|01강-06강
+19|128|2027-04-30|금|미적분|적분|개념때려잡기|강의 듣고 1차 복습|07강-09강
+19|129|2027-05-01|토|미적분|적분|개념때려잡기|강의 듣고 1차 복습|10강-12강
+19|130|2027-05-02|일|확률과 통계|통계|개념때려잡기|2차 복습|06강-12강
+19|131|2027-05-03|월|확률과 통계|통계|기출끝|문제풀이|Step 1 [1/2]
+19|132|2027-05-04|화|확률과 통계|통계|기출끝|문제풀이|Step 1 [2/2]
+19|133|2027-05-05|수|대수|수열|개념때려잡기|취집공 4차 복습|3단원 취집공
+20|134|2027-05-06|목|대수|수열|기출끝|문제풀이|Step 2
+20|135|2027-05-07|금|미적분|적분|개념때려잡기|2차 복습|07강-12강
+20|136|2027-05-08|토|미적분|적분|기출끝|문제풀이|Step 1 [1/2]
+20|137|2027-05-09|일|미적분|적분|기출끝|문제풀이|Step 1 [2/2]
+20|138|2027-05-10|월|확률과 통계|통계|개념때려잡기|취집공 3차 복습|3단원 취집공
+20|139|2027-05-11|화|확률과 통계|통계|십사십칠|문제풀이|[1/2]
+20|140|2027-05-12|수|확률과 통계|통계|십사십칠|문제풀이|[2/2]
+21|141|2027-05-13|목|미적분|적분|개념때려잡기|취집공 3차 복습|3단원 취집공
+21|142|2027-05-14|금|미적분|적분|십사십칠|문제풀이|[1/2]
+21|143|2027-05-15|토|미적분|적분|십사십칠|문제풀이|[2/2]
+21|144|2027-05-16|일|확률과 통계|통계|개념때려잡기|취집공 4차 복습|3단원 취집공
+21|145|2027-05-17|월|확률과 통계|통계|기출끝|문제풀이|Step 2
+21|146|2027-05-18|화|미적분|적분|개념때려잡기|취집공 4차 복습|3단원 취집공
+21|147|2027-05-19|수|미적분|적분|기출끝|문제풀이|Step 2
+`.trim();
+
+    const SCHEDULE = RAW_DATA.split('\n').map(line => {
+      const [week, day, date, weekday, subject, unit, book, method, progress] = line.split('|');
+      return {
+        week: Number(week),
+        day: Number(day),
+        date,
+        weekday,
+        subject,
+        unit,
+        book,
+        method,
+        progress
+      };
+    });
+
+    // Subject Theme Styles
+    const SUBJECT_STYLES = {
+      '미적분': {
+        badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30',
+        ttBadge: 'bg-indigo-500 text-white',
+        doneCell: 'bg-indigo-500 border-indigo-600 text-white shadow-sm shadow-indigo-500/30',
+        todoCell: 'bg-indigo-500/10 border-indigo-400/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20',
+        accent: 'border-l-indigo-500',
+        ring: 'accent-indigo-600'
+      },
+      '확률과 통계': {
+        badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30',
+        ttBadge: 'bg-emerald-500 text-white',
+        doneCell: 'bg-emerald-500 border-emerald-600 text-white shadow-sm shadow-emerald-500/30',
+        todoCell: 'bg-emerald-500/10 border-emerald-400/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20',
+        accent: 'border-l-emerald-500',
+        ring: 'accent-emerald-600'
+      },
+      '대수': {
+        badge: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
+        ttBadge: 'bg-amber-500 text-white',
+        doneCell: 'bg-amber-500 border-amber-600 text-white shadow-sm shadow-amber-500/30',
+        todoCell: 'bg-amber-500/10 border-amber-400/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20',
+        accent: 'border-l-amber-500',
+        ring: 'accent-amber-600'
+      },
+      '중간고사': {
+        badge: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
+        ttBadge: 'bg-rose-500 text-white',
+        doneCell: 'bg-rose-500 border-rose-600 text-white shadow-sm shadow-rose-500/30',
+        todoCell: 'bg-rose-500/10 border-rose-400/40 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20',
+        accent: 'border-l-rose-500',
+        ring: 'accent-rose-600'
+      }
+    };
+
+    const STORAGE_KEY = 'gaegishipgi_2028_completed_v1';
+    const THEME_KEY = 'gaegishipgi_2028_theme_v1';
+
+    let completedSet = new Set();
+    let currentView = 'master';
+    let currentWeek = 1;
+
+    // Load from localStorage
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const arr = JSON.parse(saved);
+          if (Array.isArray(arr)) completedSet = new Set(arr);
+        }
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'light') {
+          document.documentElement.classList.remove('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
+        updateThemeIcon();
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...completedSet]));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    function updateThemeIcon() {
+      const icon = document.getElementById('theme-icon');
+      const isDark = document.documentElement.classList.contains('dark');
+      icon.className = isDark ? 'fa-solid fa-sun text-amber-400' : 'fa-solid fa-moon text-indigo-600';
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2200);
+    }
+
+    // Filter Logic
+    function getFilterValues() {
+      return {
+        subject: document.getElementById('filter-subject').value,
+        book: document.getElementById('filter-book').value,
+        status: document.getElementById('filter-status').value,
+        search: document.getElementById('filter-search').value.trim().toLowerCase()
+      };
+    }
+
+    function matchesFilter(item, filters) {
+      if (filters.subject !== 'all' && item.subject !== filters.subject) return false;
+      if (filters.book !== 'all' && item.book !== filters.book) return false;
+      const isDone = completedSet.has(item.day);
+      if (filters.status === 'done' && !isDone) return false;
+      if (filters.status === 'todo' && isDone) return false;
+      if (filters.search) {
+        const hay = `${item.week}주차 ${item.day}일차 ${item.date} ${item.subject} ${item.unit} ${item.book} ${item.method} ${item.progress}`.toLowerCase();
+        if (!hay.includes(filters.search)) return false;
+      }
+      return true;
+    }
+
+    // Toggle Completion
+    function toggleDay(day) {
+      if (completedSet.has(day)) {
+        completedSet.delete(day);
+      } else {
+        completedSet.add(day);
+      }
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 2. KPI RENDERING
+    // =========================================================================
+    function renderKPI() {
+      const total = SCHEDULE.length;
+      const done = completedSet.size;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById('kpi-done').textContent = done;
+      document.getElementById('kpi-percent').textContent = `${pct}%`;
+      document.getElementById('kpi-remaining').textContent = `남은 일정: ${total - done}일`;
+
+      const circumference = 2 * Math.PI * 42;
+      const offset = circumference - (pct / 100) * circumference;
+      document.getElementById('kpi-circle').style.strokeDashoffset = offset;
+
+      // Subject breakdown
+      const subjects = [
+        { name: '미적분', textId: 'subj-calc-text', barId: 'subj-calc-bar' },
+        { name: '확률과 통계', textId: 'subj-prob-text', barId: 'subj-prob-bar' },
+        { name: '대수', textId: 'subj-alg-text', barId: 'subj-alg-bar' }
+      ];
+      subjects.forEach(s => {
+        const items = SCHEDULE.filter(x => x.subject === s.name);
+        const sDone = items.filter(x => completedSet.has(x.day)).length;
+        const sPct = items.length ? Math.round((sDone / items.length) * 100) : 0;
+        document.getElementById(s.textId).textContent = `${sDone}/${items.length} (${sPct}%)`;
+        document.getElementById(s.barId).style.width = `${sPct}%`;
+      });
+
+      // D-Day calculation (relative to today, end date 2027-05-19)
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const startDate = new Date('2026-12-24T00:00:00');
+      const endDate = new Date('2027-05-19T00:00:00');
+      const diffEnd = Math.ceil((endDate - today) / (1000 * 60 * 60 * 24));
+      const ddayEl = document.getElementById('kpi-dday');
+      if (diffEnd > 0) ddayEl.textContent = `D-${diffEnd}`;
+      else if (diffEnd === 0) ddayEl.textContent = 'D-DAY';
+      else ddayEl.textContent = `D+${Math.abs(diffEnd)}`;
+
+      const diffStart = Math.ceil((startDate - today) / (1000 * 60 * 60 * 24));
+      const startEl = document.getElementById('kpi-start-status');
+      if (diffStart > 0) startEl.textContent = `시작까지 D-${diffStart} (2026-12-24)`;
+      else startEl.textContent = `진행 중 (2026-12-24 시작)`;
+
+      // Streak (max consecutive completed days ending at the latest completed day)
+      let maxStreak = 0;
+      let cur = 0;
+      for (let d = 1; d <= 147; d++) {
+        if (completedSet.has(d)) {
+          cur++;
+          if (cur > maxStreak) maxStreak = cur;
+        } else {
+          cur = 0;
+        }
+      }
+      document.getElementById('kpi-streak').textContent = maxStreak;
+    }
+
+    // =========================================================================
+    // 3. MASTER HEATMAP RENDERING + TOOLTIP
+    // =========================================================================
+    const tooltip = document.getElementById('master-tooltip');
+    let activeTooltipDay = null;
+
+    function showTooltip(item, e) {
+      activeTooltipDay = item.day;
+      const isDone = completedSet.has(item.day);
+      const st = SUBJECT_STYLES[item.subject] || SUBJECT_STYLES['미적분'];
+
+      document.getElementById('tt-week-day').textContent = `${item.week}주차 · ${item.day}일차`;
+      const statusEl = document.getElementById('tt-status');
+      statusEl.textContent = isDone ? '완료 ✓' : '미완료';
+      statusEl.className = isDone
+        ? 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+        : 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+
+      const subjEl = document.getElementById('tt-subject');
+      subjEl.textContent = item.subject;
+      subjEl.className = `text-xs font-bold px-2 py-0.5 rounded-md ${st.ttBadge}`;
+
+      document.getElementById('tt-date').textContent = `${item.date} (${item.weekday})`;
+      document.getElementById('tt-unit').textContent = item.unit === '-' ? '중간고사 시험 기간' : item.unit;
+      document.getElementById('tt-book').textContent = item.book;
+      document.getElementById('tt-method').textContent = item.method;
+      document.getElementById('tt-progress').textContent = item.progress === '-' ? '집중 대비' : item.progress;
+
+      positionTooltip(e);
+      tooltip.classList.remove('opacity-0', 'scale-95');
+      tooltip.classList.add('opacity-100', 'scale-100');
+    }
+
+    function positionTooltip(e) {
+      const pad = 16;
+      const rect = tooltip.getBoundingClientRect();
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+      if (left + rect.width > window.innerWidth - 10) {
+        left = e.clientX - rect.width - pad;
+      }
+      if (top + rect.height > window.innerHeight - 10) {
+        top = e.clientY - rect.height - pad;
+      }
+      tooltip.style.left = `${Math.max(8, left)}px`;
+      tooltip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() {
+      activeTooltipDay = null;
+      tooltip.classList.add('opacity-0', 'scale-95');
+      tooltip.classList.remove('opacity-100', 'scale-100');
+    }
+
+    function renderMasterView() {
+      const grid = document.getElementById('master-grid');
+      const filters = getFilterValues();
+      grid.innerHTML = '';
+
+      for (let w = 1; w <= 21; w++) {
+        const weekItems = SCHEDULE.filter(x => x.week === w);
+        const wDone = weekItems.filter(x => completedSet.has(x.day)).length;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2';
+
+        // Week label button (click to jump to slide view)
+        const labelBtn = document.createElement('button');
+        labelBtn.className = 'w-20 shrink-0 text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300';
+        labelBtn.innerHTML = `<span>${w}주차</span><span class="text-[10px] ${wDone === 7 ? 'text-emerald-500 font-bold' : 'text-slate-400'}">${wDone}/7</span>`;
+        labelBtn.title = `${w}주차 슬라이드 뷰로 이동`;
+        labelBtn.addEventListener('click', () => {
+          currentWeek = w;
+          switchView('slide');
+        });
+        row.appendChild(labelBtn);
+
+        // 7 day cells
+        const cellsWrap = document.createElement('div');
+        cellsWrap.className = 'grid grid-cols-7 gap-2 flex-1';
+
+        weekItems.forEach(item => {
+          const isDone = completedSet.has(item.day);
+          const matched = matchesFilter(item, filters);
+          const st = SUBJECT_STYLES[item.subject] || SUBJECT_STYLES['미적분'];
+
+          const cell = document.createElement('button');
+          cell.className = `heat-cell relative h-11 rounded-xl border flex flex-col items-center justify-center px-1 ${
+            isDone ? st.doneCell : st.todoCell
+          } ${matched ? 'opacity-100' : 'opacity-20 grayscale'}`;
+          cell.innerHTML = `
+            <span class="text-[10px] font-bold leading-none">${item.day}일</span>
+            <span class="text-[9px] opacity-85 mt-0.5 leading-none">${isDone ? '<i class="fa-solid fa-check"></i>' : item.date.slice(5)}</span>
+          `;
+
+          cell.addEventListener('mouseenter', e => showTooltip(item, e));
+          cell.addEventListener('mousemove', e => positionTooltip(e));
+          cell.addEventListener('mouseleave', hideTooltip);
+          cell.addEventListener('click', (e) => {
+            toggleDay(item.day);
+            showTooltip(item, e);
+          });
+
+          cellsWrap.appendChild(cell);
+        });
+
+        row.appendChild(cellsWrap);
+        grid.appendChild(row);
+      }
+    }
+
+    // =========================================================================
+    // 4. WEEKLY SLIDE VIEW
+    // =========================================================================
+    function renderSlideView() {
+      const filters = getFilterValues();
+      const weekItems = SCHEDULE.filter(x => x.week === currentWeek);
+      const wDone = weekItems.filter(x => completedSet.has(x.day)).length;
+
+      document.getElementById('slide-title').textContent = `${currentWeek}주차`;
+      if (weekItems.length) {
+        document.getElementById('slide-subtitle').textContent = `${weekItems[0].date} (${weekItems[0].weekday}) ~ ${weekItems[weekItems.length - 1].date} (${weekItems[weekItems.length - 1].weekday})`;
+      }
+      document.getElementById('slide-week-progress').textContent = `완료 ${wDone} / ${weekItems.length}`;
+      document.getElementById('slide-toggle-all').textContent = wDone === weekItems.length ? '주차 전체 해제' : '주차 전체 체크';
+
+      // Week pills
+      const pills = document.getElementById('week-pills');
+      pills.innerHTML = '';
+      for (let w = 1; w <= 21; w++) {
+        const itemsW = SCHEDULE.filter(x => x.week === w);
+        const doneW = itemsW.filter(x => completedSet.has(x.day)).length;
+        const btn = document.createElement('button');
+        btn.className = `shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${
+          w === currentWeek
+            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+            : doneW === 7
+            ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+        }`;
+        btn.textContent = `${w}주`;
+        btn.addEventListener('click', () => {
+          currentWeek = w;
+          renderSlideView();
+        });
+        pills.appendChild(btn);
+      }
+
+      // Cards
+      const cardsWrap = document.getElementById('slide-cards');
+      cardsWrap.innerHTML = '';
+      weekItems.forEach(item => {
+        const isDone = completedSet.has(item.day);
+        const matched = matchesFilter(item, filters);
+        const st = SUBJECT_STYLES[item.subject] || SUBJECT_STYLES['미적분'];
+
+        const card = document.createElement('div');
+        card.className = `relative rounded-2xl p-4 border border-l-4 ${st.accent} transition-all cursor-pointer select-none ${
+          isDone
+            ? 'bg-slate-100/80 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-85'
+            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:shadow-md hover:-translate-y-0.5'
+        } ${matched ? '' : 'opacity-25'}`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <span class="text-xs font-extrabold text-slate-400">${item.day}일차</span>
+              <p class="text-xs font-medium text-slate-500 dark:text-slate-400">${item.date} (${item.weekday})</p>
+            </div>
+            <div class="w-6 h-6 rounded-lg border flex items-center justify-center transition ${
+              isDone
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'border-slate-300 dark:border-slate-600 text-transparent'
+            }">
+              <i class="fa-solid fa-check text-xs"></i>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${st.badge}">${item.subject}</span>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${item.book}</span>
+          </div>
+
+          <h3 class="text-sm font-bold mb-1 ${isDone ? 'line-through text-slate-400 dark:text-slate-500' : ''}">
+            ${item.unit === '-' ? '중간고사 시험 기간' : item.unit}
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">${item.method}</p>
+
+          <div class="pt-2.5 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">진도</span>
+            <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${item.progress}</span>
+          </div>
+        `;
+        card.addEventListener('click', () => toggleDay(item.day));
+        cardsWrap.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 5. FULL LIST VIEW
+    // =========================================================================
+    function renderListView() {
+      const filters = getFilterValues();
+      const tbody = document.getElementById('list-tbody');
+      const filtered = SCHEDULE.filter(item => matchesFilter(item, filters));
+      document.getElementById('list-count').textContent = `총 ${filtered.length}건`;
+
+      tbody.innerHTML = filtered.map(item => {
+        const isDone = completedSet.has(item.day);
+        const st = SUBJECT_STYLES[item.subject] || SUBJECT_STYLES['미적분'];
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer ${isDone ? 'opacity-60' : ''}" data-day="${item.day}">
+            <td class="py-3 px-4 text-center">
+              <input type="checkbox" ${isDone ? 'checked' : ''} class="w-4 h-4 rounded ${st.ring} cursor-pointer" />
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-500 dark:text-slate-400">${item.week}주차</td>
+            <td class="py-3 px-3 whitespace-nowrap font-bold">${item.day}일차</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">${item.date} (${item.weekday})</td>
+            <td class="py-3 px-3 whitespace-nowrap"><span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${st.badge}">${item.subject}</span></td>
+            <td class="py-3 px-3 font-medium ${isDone ? 'line-through' : ''}">${item.unit}</td>
+            <td class="py-3 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">${item.book}</td>
+            <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${item.method}</td>
+            <td class="py-3 px-3 whitespace-nowrap font-bold text-indigo-600 dark:text-indigo-400">${item.progress}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', (e) => {
+          const day = Number(tr.getAttribute('data-day'));
+          toggleDay(day);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. VIEW SWITCH & GLOBAL RENDER
+    // =========================================================================
+    function switchView(view) {
+      currentView = view;
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.getAttribute('data-view') === view;
+        btn.className = active
+          ? 'view-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+          : 'view-tab px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      });
+      document.getElementById('view-master').classList.toggle('hidden', view !== 'master');
+      document.getElementById('view-slide').classList.toggle('hidden', view !== 'slide');
+      document.getElementById('view-list').classList.toggle('hidden', view !== 'list');
+      renderAll();
+    }
+
+    function renderAll() {
+      renderKPI();
+      if (currentView === 'master') renderMasterView();
+      if (currentView === 'slide') renderSlideView();
+      if (currentView === 'list') renderListView();
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS
+    // =========================================================================
+    document.querySelectorAll('.view-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+    });
+
+    ['filter-subject', 'filter-book', 'filter-status', 'filter-search'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderAll);
+      document.getElementById(id).addEventListener('change', renderAll);
+    });
+
+    document.getElementById('slide-prev').addEventListener('click', () => {
+      if (currentWeek > 1) { currentWeek--; renderSlideView(); }
+    });
+    document.getElementById('slide-next').addEventListener('click', () => {
+      if (currentWeek < 21) { currentWeek++; renderSlideView(); }
+    });
+
+    document.getElementById('slide-toggle-all').addEventListener('click', () => {
+      const weekItems = SCHEDULE.filter(x => x.week === currentWeek);
+      const allDone = weekItems.every(x => completedSet.has(x.day));
+      weekItems.forEach(x => {
+        if (allDone) completedSet.delete(x.day);
+        else completedSet.add(x.day);
+      });
+      saveState();
+      renderAll();
+      showToast(allDone ? `${currentWeek}주차 체크를 모두 해제했습니다.` : `${currentWeek}주차를 모두 완료 체크했습니다!`);
+    });
+
+    // Keyboard navigation for slide view
+    window.addEventListener('keydown', (e) => {
+      if (currentView !== 'slide') return;
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'ArrowLeft' && currentWeek > 1) {
+        currentWeek--; renderSlideView();
+      } else if (e.key === 'ArrowRight' && currentWeek < 21) {
+        currentWeek++; renderSlideView();
+      }
+    });
+
+    // Theme toggle
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      updateThemeIcon();
+    });
+
+    // Jump to next incomplete day
+    document.getElementById('btn-jump-next').addEventListener('click', () => {
+      const next = SCHEDULE.find(x => !completedSet.has(x.day)) || SCHEDULE[SCHEDULE.length - 1];
+      currentWeek = next.week;
+      switchView('slide');
+      showToast(`${next.week}주차 ${next.day}일차로 이동했습니다.`);
+    });
+
+    // Export JSON
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const payload = {
+        app: 'gaegishipgi_2028',
+        exportedAt: new Date().toISOString(),
+        completedDays: [...completedSet].sort((a, b) => a - b)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gaegishipgi_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('백업 JSON 파일을 다운로드했습니다.');
+    });
+
+    // Import JSON
+    document.getElementById('input-import').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const list = Array.isArray(data) ? data : data.completedDays;
+          if (!Array.isArray(list)) throw new Error('Invalid format');
+          completedSet = new Set(list.map(Number).filter(n => n >= 1 && n <= 147));
+          saveState();
+          renderAll();
+          showToast(`백업 복원 완료! (${completedSet.size}일 완료)`);
+        } catch (err) {
+          showToast('올바른 백업 JSON 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Reset Data
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      if (completedSet.size === 0) {
+        showToast('이미 초기 상태입니다.');
+        return;
+      }
+      completedSet.clear();
+      saveState();
+      renderAll();
+      showToast('진행 데이터가 초기화되었습니다.');
+    });
+
+    // Init
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
